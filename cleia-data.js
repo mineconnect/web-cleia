@@ -1,7 +1,7 @@
 // CLEIA — Data layer (Supabase)
 // Reemplazá __SUPABASE_URL__ y __SUPABASE_ANON_KEY__ con los datos de tu proyecto
-const SUPABASE_URL = '__SUPABASE_URL__';
-const SUPABASE_ANON_KEY = '__SUPABASE_ANON_KEY__';
+const SUPABASE_URL = 'https://ilwbclcgkmlocoaahtgz.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlsd2JjbGNna21sb2NvYWFodGd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1MjY5MTYsImV4cCI6MjA5MzEwMjkxNn0.LIG5KzLJU_5qzSq4CiR9M4kK0ZmSCcVMvGVB0_piglw';
 
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
