@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CLEIA — Panel Administrador</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="cleia-data.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{background:#f0ece6;font-family:'Jost',sans-serif;font-weight:300;font-size:14px;color:#1a1818;min-height:100vh;}
+    input,textarea,select{font-family:'Jost',sans-serif;font-size:14px;outline:none;}
+    button{font-family:'Jost',sans-serif;cursor:pointer;}
+    ::-webkit-scrollbar{width:5px;}
+    ::-webkit-scrollbar-track{background:#f0ece6;}
+    ::-webkit-scrollbar-thumb{background:#d8d3cc;border-radius:3px;}
+    .field{display:flex;flex-direction:column;gap:5px;margin-bottom:16px;}
+    .field label{font-size:11px;letter-spacing:.1em;color:#7a7470;}
+    .field input,.field textarea,.field select{padding:9px 12px;border:1px solid #ddd8d2;background:#fff;border-radius:4px;transition:border-color .15s;width:100%;}
+    .field input:focus,.field textarea:focus,.field select:focus{border-color:#1a1818;}
+    .field textarea{resize:vertical;min-height:80px;}
+    .btn-primary{background:#1a1818;color:#f5f2ee;border:none;padding:10px 22px;font-size:12px;letter-spacing:.1em;border-radius:4px;transition:opacity .2s;}
+    .btn-primary:hover{opacity:.85;}
+    .btn-danger{background:#c05050;color:#fff;border:none;padding:7px 14px;font-size:11px;letter-spacing:.06em;border-radius:3px;}
+    .btn-ghost{background:transparent;border:1px solid #ddd8d2;padding:7px 14px;font-size:11px;letter-spacing:.06em;border-radius:3px;color:#1a1818;}
+    .btn-ghost:hover{background:#f5f2ee;}
+    .card{background:#fff;border-radius:8px;border:1px solid #e8e3dc;padding:24px;}
+    .toggle{position:relative;width:44px;height:24px;border-radius:12px;border:none;cursor:pointer;transition:background .2s;flex-shrink:0;}
+    .toggle-knob{position:absolute;top:3px;width:18px;height:18px;border-radius:9px;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+    .tag{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:#f0ece6;border-radius:20px;font-size:12px;}
+    .tag button{background:none;border:none;color:#7a7470;font-size:14px;line-height:1;padding:0 0 0 2px;}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ── AUTH via Supabase ────────────────────────────────────
+
+// ── HELPERS ─────────────────────────────────────────────
+const CATEGORIES = ["Vestidos","Blusas","Pantalones","Conjuntos","Faldas","Abrigos","Tops","Accesorios","Otros"];
+const ALL_SIZES = ["XS","S","M","L","XL","XXL","Único"];
+
+function Toggle({ value, onChange, label }) {
+  return (
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 0"}}>
+      {label && <span style={{fontSize:13,color:"#3a3432"}}>{label}</span>}
+      <button className="toggle" style={{background:value?"#1a1818":"#d8d3cc"}} onClick={()=>onChange(!value)}>
+        <div className="toggle-knob" style={{left:value?23:3}}/>
+      </button>
+    </div>
+  );
+}
+
+function ColorField({ label, value, onChange }) {
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <div style={{display:"flex",gap:10,alignItems:"center"}}>
+        <input type="color" value={value} onChange={e=>onChange(e.target.value)} style={{width:44,height:36,padding:2,border:"1px solid #ddd8d2",borderRadius:4,cursor:"pointer",background:"#fff"}}/>
+        <input value={value} onChange={e=>onChange(e.target.value)} style={{flex:1,padding:"9px 12px",border:"1px solid #ddd8d2",background:"#fff",borderRadius:4,fontFamily:"monospace",fontSize:13}}/>
+      </div>
+    </div>
+  );
+}
+
+function SizesPicker({ value, onChange }) {
+  const toggle = s => onChange(value.includes(s) ? value.filter(x=>x!==s) : [...value,s]);
+  return (
+    <div className="field">
+      <label>TALLES</label>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+        {ALL_SIZES.map(s=>(
+          <button key={s} onClick={()=>toggle(s)} style={{
+            padding:"6px 12px",fontSize:11,letterSpacing:".06em",borderRadius:3,border:"1px solid",transition:"all .15s",
+            background:value.includes(s)?"#1a1818":"transparent",
+            color:value.includes(s)?"#f5f2ee":"#1a1818",
+            borderColor:value.includes(s)?"#1a1818":"#ddd8d2",
+          }}>{s}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── IMAGE UPLOAD ─────────────────────────────────────────
+function ImageUpload({ value, onChange }) {
+  const fileRef = useRef();
+  const handleFile = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => onChange(ev.target.result);
+    reader.readAsDataURL(file);
+  };
+  return (
+    <div className="field">
+      <label>IMAGEN DEL PRODUCTO</label>
+      <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
+        <div style={{width:90,height:108,background:"#f0ece6",border:"1px solid #e8e3dc",borderRadius:4,overflow:"hidden",flexShrink:0}}>
+          {value ? <img src={value} style={{width:"100%",height:"100%",objectFit:"cover"}}/> :
+            <div style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center",color:"#b0a09a",fontSize:11,textAlign:"center",padding:8}}>sin imagen</div>}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:8}}>
+          <button className="btn-ghost" onClick={()=>fileRef.current.click()}>
+            {value?"Cambiar imagen":"Subir imagen"}
+          </button>
+          {value && <button className="btn-ghost" style={{color:"#c05050",borderColor:"#f0d0d0"}} onClick={()=>onChange(null)}>Eliminar</button>}
+          <input ref={fileRef} type="file" accept="image/*" style={{display:"none"}} onChange={handleFile}/>
+          <p style={{fontSize:11,color:"#b0a09a",lineHeight:1.4}}>JPG, PNG, WEBP<br/>Recomendado: 600×720px</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PRODUCT FORM ─────────────────────────────────────────
+function ProductForm({ product, onSave, onCancel }) {
+  const [form, setForm] = useState(product || {
+    name:"",price:"",description:"",category:"Vestidos",sizes:["S","M","L"],image:null,featured:false,active:true
+  });
+  const set = (k,v) => setForm(f=>({...f,[k]:v}));
+
+  const handleSubmit = () => {
+    if (!form.name.trim()) { alert("El nombre es obligatorio"); return; }
+    if (!form.price || isNaN(Number(form.price))) { alert("El precio debe ser un número"); return; }
+    if (!form.sizes.length) { alert("Seleccioná al menos un talle"); return; }
+    onSave({...form, price: Number(form.price)});
+  };
+
+  return (
+    <div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+        <div style={{gridColumn:"1/-1"}}>
+          <ImageUpload value={form.image} onChange={v=>set("image",v)}/>
+        </div>
+        <div className="field" style={{gridColumn:"1/-1"}}>
+          <label>NOMBRE DEL PRODUCTO *</label>
+          <input value={form.name} onChange={e=>set("name",e.target.value)} placeholder="Ej: Vestido lino crema"/>
+        </div>
+        <div className="field">
+          <label>PRECIO (ARS) *</label>
+          <input type="number" value={form.price} onChange={e=>set("price",e.target.value)} placeholder="28500"/>
+        </div>
+        <div className="field">
+          <label>CATEGORÍA</label>
+          <select value={form.category} onChange={e=>set("category",e.target.value)}>
+            {CATEGORIES.map(c=><option key={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="field" style={{gridColumn:"1/-1"}}>
+          <label>DESCRIPCIÓN</label>
+          <input value={form.description} onChange={e=>set("description",e.target.value)} placeholder="Ej: Talle único · Lino premium"/>
+        </div>
+      </div>
+      <SizesPicker value={form.sizes} onChange={v=>set("sizes",v)}/>
+      <div style={{display:"flex",gap:24,marginBottom:16}}>
+        <Toggle value={form.active} onChange={v=>set("active",v)} label="Visible en la tienda"/>
+        <Toggle value={form.featured} onChange={v=>set("featured",v)} label="Destacado"/>
+      </div>
+      <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:8}}>
+        <button className="btn-ghost" onClick={onCancel}>Cancelar</button>
+        <button className="btn-primary" onClick={handleSubmit}>
+          {product ? "Guardar cambios" : "Crear producto"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── PRODUCTS TAB ─────────────────────────────────────────
+function ProductsTab({ data, setData }) {
+  const [mode, setMode] = useState("list"); // list | new | edit
+  const [editing, setEditing] = useState(null);
+  const [search, setSearch] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const save = async (formData) => {
+    setSaving(true);
+    try {
+      const saved = await window.CleiaData.saveProduct(editing ? {...formData, id: editing.id} : formData);
+      setData(prev => ({
+        ...prev,
+        products: editing
+          ? prev.products.map(p => p.id === editing.id ? saved : p)
+          : [...prev.products, saved]
+      }));
+      setMode("list"); setEditing(null);
+    } catch(e) { alert("Error al guardar: " + e.message); }
+    setSaving(false);
+  };
+
+  const remove = async (id) => {
+    if (!confirm("¿Eliminar este producto?")) return;
+    try {
+      await window.CleiaData.deleteProduct(id);
+      setData(prev => ({...prev, products: prev.products.filter(p => p.id !== id)}));
+    } catch(e) { alert("Error al eliminar: " + e.message); }
+  };
+
+  const toggleActive = async (id) => {
+    const product = data.products.find(p => p.id === id);
+    const newActive = !product.active;
+    try {
+      await window.CleiaData.toggleProductActive(id, newActive);
+      setData(prev => ({...prev, products: prev.products.map(p => p.id === id ? {...p, active: newActive} : p)}));
+    } catch(e) { alert("Error: " + e.message); }
+  };
+
+  const filtered = data.products.filter(p=>p.name.toLowerCase().includes(search.toLowerCase()));
+
+  if (mode==="new"||mode==="edit") return (
+    <div>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24}}>
+        <button className="btn-ghost" onClick={()=>{setMode("list");setEditing(null);}}>← Volver</button>
+        <h2 style={{fontFamily:"Cormorant Garamond,serif",fontSize:22,fontWeight:400}}>{mode==="new"?"Nuevo producto":"Editar producto"}</h2>
+      </div>
+      <div className="card">
+        <ProductForm product={editing} onSave={save} onCancel={()=>{setMode("list");setEditing(null);}}/>
+      </div>
+    </div>
+  );
+
+  return (
+    <div>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20,gap:12,flexWrap:"wrap"}}>
+        <div>
+          <h2 style={{fontFamily:"Cormorant Garamond,serif",fontSize:24,fontWeight:400}}>Productos</h2>
+          <p style={{fontSize:12,color:"#7a7470",marginTop:2}}>{data.products.length} productos en total</p>
+        </div>
+        <button className="btn-primary" onClick={()=>setMode("new")}>+ Nuevo producto</button>
+      </div>
+      <div className="field" style={{marginBottom:16}}>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar producto..." style={{padding:"10px 14px",border:"1px solid #ddd8d2",background:"#fff",borderRadius:6,width:"100%",maxWidth:360}}/>
+      </div>
+      <div style={{display:"flex",flexDirection:"column",gap:10}}>
+        {filtered.map(p=>(
+          <div key={p.id} className="card" style={{padding:"16px 20px",display:"flex",alignItems:"center",gap:16,opacity:p.active===false?.5:1}}>
+            <div style={{width:52,height:62,background:"#f0ece6",borderRadius:3,overflow:"hidden",flexShrink:0}}>
+              {p.image ? <img src={p.image} style={{width:"100%",height:"100%",objectFit:"cover"}}/> :
+                <div style={{width:"100%",height:"100%",background:"#e8e3dc"}}/>}
+            </div>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                <span style={{fontFamily:"Cormorant Garamond,serif",fontSize:16,fontWeight:500}}>{p.name}</span>
+                {p.featured&&<span style={{fontSize:10,background:"#f0ece6",padding:"2px 8px",borderRadius:10,letterSpacing:".06em"}}>DESTACADO</span>}
+                {p.active===false&&<span style={{fontSize:10,background:"#fde8e8",color:"#c05050",padding:"2px 8px",borderRadius:10}}>OCULTO</span>}
+              </div>
+              <div style={{fontSize:12,color:"#7a7470",marginTop:2,display:"flex",gap:12,flexWrap:"wrap"}}>
+                <span>{p.category}</span>
+                <span style={{fontWeight:500,color:"#3a3432"}}>{new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(p.price)}</span>
+                <span>{p.sizes.join(", ")}</span>
+              </div>
+            </div>
+            <div style={{display:"flex",gap:8,flexShrink:0}}>
+              <button className="btn-ghost" onClick={()=>toggleActive(p.id)} style={{fontSize:11}}>
+                {p.active===false?"Mostrar":"Ocultar"}
+              </button>
+              <button className="btn-ghost" onClick={()=>{setEditing(p);setMode("edit");}}>Editar</button>
+              <button className="btn-danger" onClick={()=>remove(p.id)}>✕</button>
+            </div>
+          </div>
+        ))}
+        {filtered.length===0&&<p style={{textAlign:"center",color:"#7a7470",padding:"40px 0",fontStyle:"italic"}}>No se encontraron productos.</p>}
+      </div>
+    </div>
+  );
+}
+
+// ── APPEARANCE TAB ────────────────────────────────────────
+function AppearanceTab({ data, onUpdate }) {
+  const s = data.settings;
+  const set = (k,v) => onUpdate({...data,settings:{...s,[k]:v}});
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:20}}>
+      {/* Banner superior */}
+      <div className="card">
+        <h3 style={{fontFamily:"Cormorant Garamond,serif",fontSize:18,fontWeight:400,marginBottom:16}}>Banner superior</h3>
+        <Toggle value={s.bannerEnabled} onChange={v=>set("bannerEnabled",v)} label="Mostrar banner"/>
+        <div className="field">
+          <label>TEXTO</label>
+          <input value={s.bannerText} onChange={e=>set("bannerText",e.target.value)}/>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+          <ColorField label="COLOR DE FONDO" value={s.bannerBg} onChange={v=>set("bannerBg",v)}/>
+          <ColorField label="COLOR DE TEXTO" value={s.bannerColor} onChange={v=>set("bannerColor",v)}/>
+        </div>
+        <div style={{marginTop:8,padding:"10px 16px",borderRadius:4,background:s.bannerBg,color:s.bannerColor,textAlign:"center",fontSize:12,letterSpacing:".1em"}}>
+          {s.bannerText || "Vista previa del banner"}
+        </div>
+      </div>
+
+      {/* Banner promocional */}
+      <div className="card">
+        <h3 style={{fontFamily:"Cormorant Garamond,serif",fontSize:18,fontWeight:400,marginBottom:16}}>Banner promocional / descuento</h3>
+        <Toggle value={s.promoBannerEnabled} onChange={v=>set("promoBannerEnabled",v)} label="Mostrar banner de descuento"/>
+        <div className="field">
+          <label>TEXTO DEL DESCUENTO</label>
+          <input value={s.promoBannerText} onChange={e=>set("promoBannerText",e.target.value)} placeholder="🔥 SALE — 20% OFF con el código CLEIA20"/>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+          <ColorField label="COLOR DE FONDO" value={s.promoBannerBg} onChange={v=>set("promoBannerBg",v)}/>
+          <ColorField label="COLOR DE TEXTO" value={s.promoBannerColor} onChange={v=>set("promoBannerColor",v)}/>
+        </div>
+        {s.promoBannerEnabled && (
+          <div style={{marginTop:8,padding:"12px 16px",borderRadius:4,background:s.promoBannerBg,color:s.promoBannerColor,textAlign:"center",fontSize:13}}>
+            {s.promoBannerText}
+          </div>
+        )}
+      </div>
+
+      {/* Hero */}
+      <div className="card">
+        <h3 style={{fontFamily:"Cormorant Garamond,serif",fontSize:18,fontWeight:400,marginBottom:16}}>Sección principal (Hero)</h3>
+        <div className="field">
+          <label>TÍTULO PRINCIPAL</label>
+          <textarea value={s.heroTitle} onChange={e=>set("heroTitle",e.target.value)} style={{minHeight:60,fontFamily:"Cormorant Garamond,serif",fontSize:16,fontStyle:"italic"}}/>
+          <span style={{fontSize:11,color:"#b0a09a"}}>Usá saltos de línea para controlar el quiebre del título</span>
+        </div>
+        <div className="field">
+          <label>SUBTÍTULO</label>
+          <input value={s.heroSubtitle} onChange={e=>set("heroSubtitle",e.target.value)}/>
+        </div>
+        <div className="field">
+          <label>TEXTO DEL BOTÓN</label>
+          <input value={s.heroCta} onChange={e=>set("heroCta",e.target.value)}/>
+        </div>
+      </div>
+
+      {/* About */}
+      <div className="card">
+        <h3 style={{fontFamily:"Cormorant Garamond,serif",fontSize:18,fontWeight:400,marginBottom:16}}>Sección "Nosotras"</h3>
+        <div className="field">
+          <label>TÍTULO</label>
+          <input value={s.aboutTitle} onChange={e=>set("aboutTitle",e.target.value)}/>
+        </div>
+        <div className="field">
+          <label>DESCRIPCIÓN</label>
+          <textarea value={s.aboutText} onChange={e=>set("aboutText",e.target.value)}/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SETTINGS TAB ──────────────────────────────────────────
+function SettingsTab({ data, onUpdate, setData }) {
+  const s = data.settings;
+  const set = (k,v) => onUpdate({...data,settings:{...s,[k]:v}});
+
+  const resetAll = async () => {
+    if (!confirm("¿Restablecer TODOS los datos a los valores originales? Esta acción no se puede deshacer.")) return;
+    try {
+      await window.CleiaData.resetToDefaults();
+      window.location.reload();
+    } catch(e) { alert("Error al restablecer: " + e.message); }
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",gap:20}}>
+      <div className="card">
+        <h3 style={{fontFamily:"Cormorant Garamond,serif",fontSize:18,fontWeight:400,marginBottom:16}}>Datos de la tienda</h3>
+        <div className="field">
+          <label>NOMBRE DE LA TIENDA</label>
+          <input value={s.storeName} onChange={e=>set("storeName",e.target.value)}/>
+        </div>
+        <div className="field">
+          <label>NÚMERO DE WHATSAPP</label>
+          <input value={s.whatsapp} onChange={e=>set("whatsapp",e.target.value)} placeholder="5493834939028"/>
+          <span style={{fontSize:11,color:"#b0a09a"}}>Sin + ni espacios. Ej: 5493834939028</span>
+        </div>
+        <div className="field">
+          <label>USUARIO DE INSTAGRAM</label>
+          <input value={s.instagramUser} onChange={e=>set("instagramUser",e.target.value)} placeholder="cleiaoficial_"/>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 style={{fontFamily:"Cormorant Garamond,serif",fontSize:18,fontWeight:400,marginBottom:4}}>Zona de peligro</h3>
+        <p style={{fontSize:12,color:"#7a7470",marginBottom:16}}>Estas acciones son irreversibles.</p>
+        <button onClick={resetAll} style={{background:"#c05050",color:"#fff",border:"none",padding:"10px 22px",fontSize:12,letterSpacing:".08em",borderRadius:4}}>
+          Restablecer todos los datos
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── LOGIN ─────────────────────────────────────────────────
+function LoginScreen({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [pass, setPass] = useState("");
+  const [error, setError] = useState("");
+  const [shake, setShake] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    const { error: authError } = await window.CleiaData.db.auth.signInWithPassword({ email, password: pass });
+    setLoading(false);
+    if (authError) {
+      setError("Email o contraseña incorrectos.");
+      setShake(true);
+      setTimeout(() => setShake(false), 500);
+    } else {
+      onLogin();
+    }
+  };
+
+  return (
+    <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+      <div style={{width:"100%",maxWidth:380}}>
+        <div style={{textAlign:"center",marginBottom:36}}>
+          <img src="uploads/logo_imagen-1777494886147.jpg" alt="CLEIA" style={{height:44,objectFit:"contain",margin:"0 auto 20px"}}/>
+          <p style={{fontSize:12,color:"#7a7470",letterSpacing:".12em"}}>PANEL ADMINISTRADOR</p>
+        </div>
+        <form onSubmit={submit} style={{
+          background:"#fff",borderRadius:12,border:"1px solid #e8e3dc",padding:32,
+          animation:shake?"shake .4s ease":"none",
+        }}>
+          <style>{`@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}`}</style>
+          <div className="field">
+            <label>EMAIL</label>
+            <input autoFocus type="email" value={email} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="admin@cleia.com" style={{borderColor:error?"#c05050":undefined}}/>
+          </div>
+          <div className="field" style={{marginBottom:24}}>
+            <label>CONTRASEÑA</label>
+            <input type="password" value={pass} onChange={e=>{setPass(e.target.value);setError("");}} placeholder="••••••••" style={{borderColor:error?"#c05050":undefined}}/>
+          </div>
+          {error && <p style={{fontSize:12,color:"#c05050",textAlign:"center",marginBottom:14}}>{error}</p>}
+          <button type="submit" className="btn-primary" disabled={loading} style={{width:"100%",padding:"12px",fontSize:13,letterSpacing:".12em",opacity:loading?.6:1}}>
+            {loading ? "INGRESANDO..." : "INGRESAR"}
+          </button>
+        </form>
+        <p style={{textAlign:"center",marginTop:20,fontSize:12}}>
+          <a href="index.html" style={{color:"#7a7470"}}>← Volver a la tienda</a>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN ADMIN ────────────────────────────────────────────
+function Admin() {
+  const [authed, setAuthed] = useState(null); // null=cargando, true/false
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("products");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    window.CleiaData.db.auth.getSession().then(({ data: { session } }) => {
+      setAuthed(!!session);
+    });
+    const { data: { subscription } } = window.CleiaData.db.auth.onAuthStateChange((_e, session) => {
+      setAuthed(!!session);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (authed) window.CleiaData.loadData().then(setData);
+  }, [authed]);
+
+  const update = async (newData) => {
+    setData(newData);
+    try {
+      await window.CleiaData.saveSettings(newData.settings);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch(e) { alert("Error al guardar: " + e.message); }
+  };
+
+  const logout = async () => { await window.CleiaData.db.auth.signOut(); };
+
+  if (authed === null) return null; // cargando sesión
+  if (!authed) return <LoginScreen onLogin={()=>setAuthed(true)}/>;
+  if (!data) return <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",fontFamily:"Jost,sans-serif",fontSize:13,color:"#7a7470",letterSpacing:".08em"}}>Cargando...</div>;
+
+  const TABS = [
+    { id:"products", label:"Productos", icon:"▦" },
+    { id:"appearance", label:"Apariencia", icon:"◈" },
+    { id:"settings", label:"Configuración", icon:"⚙" },
+  ];
+
+  return (
+    <div style={{display:"flex",minHeight:"100vh"}}>
+      {/* Sidebar */}
+      <aside style={{width:220,background:"#1a1818",color:"#f5f2ee",display:"flex",flexDirection:"column",flexShrink:0,position:"sticky",top:0,height:"100vh"}}>
+        <div style={{padding:"28px 24px 20px",borderBottom:"1px solid rgba(245,242,238,.08)"}}>
+          <img src="uploads/logo_imagen-1777494886147.jpg" alt="CLEIA" style={{height:30,objectFit:"contain",filter:"invert(1) brightness(2)",marginBottom:4}}/>
+          <p style={{fontSize:10,opacity:.4,letterSpacing:".12em",marginTop:6}}>ADMIN</p>
+        </div>
+        <nav style={{flex:1,padding:"16px 12px"}}>
+          {TABS.map(t=>(
+            <button key={t.id} onClick={()=>setTab(t.id)} style={{
+              display:"flex",alignItems:"center",gap:12,width:"100%",padding:"11px 14px",
+              background:tab===t.id?"rgba(245,242,238,.1)":"transparent",
+              border:"none",color:"#f5f2ee",fontSize:13,letterSpacing:".06em",borderRadius:6,
+              opacity:tab===t.id?1:.6,marginBottom:4,textAlign:"left",transition:"all .15s",
+            }}>
+              <span style={{fontSize:16,opacity:.7}}>{t.icon}</span>{t.label}
+            </button>
+          ))}
+        </nav>
+        <div style={{padding:"16px 24px",borderTop:"1px solid rgba(245,242,238,.08)"}}>
+          <a href="index.html" target="_blank" style={{display:"block",fontSize:12,opacity:.5,color:"#f5f2ee",marginBottom:10,letterSpacing:".06em"}}>↗ Ver tienda</a>
+          <button onClick={logout} style={{background:"none",border:"none",color:"#f5f2ee",opacity:.4,fontSize:12,letterSpacing:".06em",padding:0,cursor:"pointer"}}>Cerrar sesión</button>
+        </div>
+      </aside>
+
+      {/* Content */}
+      <main style={{flex:1,padding:"36px 40px",overflowY:"auto",maxHeight:"100vh"}}>
+        {/* Top bar */}
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:32}}>
+          <div>
+            <h1 style={{fontFamily:"Cormorant Garamond,serif",fontSize:28,fontWeight:400}}>
+              {TABS.find(t=>t.id===tab)?.label}
+            </h1>
+          </div>
+          {saved && (
+            <div style={{background:"#e8f5e9",color:"#2e7d32",padding:"8px 18px",borderRadius:20,fontSize:12,letterSpacing:".06em",display:"flex",alignItems:"center",gap:6}}>
+              ✓ Guardado
+            </div>
+          )}
+        </div>
+
+        {tab==="products"    && <ProductsTab   data={data} setData={setData}/>}
+        {tab==="appearance"  && <AppearanceTab data={data} onUpdate={update}/>}
+        {tab==="settings"    && <SettingsTab   data={data} onUpdate={update} setData={setData}/>}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Admin/>);
+</script>
+</body>
+</html>
